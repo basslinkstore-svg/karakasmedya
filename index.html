@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KarakasMedya | Tetikçi</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #050b18;
+            --bg-card: #0a1628;
+            --accent-blue: #3b82f6;
+            --text-main: #f8fafc;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+            letter-spacing: -0.01em;
+            margin: 0;
+            padding: 0;
+        }
+
+        .glass-nav {
+            background: rgba(5, 11, 24, 0.8);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .hero-gradient {
+            background: linear-gradient(to top, var(--bg-dark) 0%, rgba(5, 11, 24, 0.4) 50%, transparent 100%);
+        }
+
+        .episode-card {
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            border: 1px solid rgba(255, 255, 255, 0.03);
+        }
+
+        .episode-card:hover {
+            transform: translateY(-5px);
+            border-color: var(--accent-blue);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.4);
+        }
+
+        .player-ui-overlay {
+            background: linear-gradient(to bottom, rgba(0,0,0,0.8) 0%, transparent 15%, transparent 85%, rgba(0,0,0,0.8) 100%);
+            opacity: 0;
+            transition: opacity 0.4s ease;
+        }
+
+        #playerModal:hover .player-ui-overlay {
+            opacity: 1;
+        }
+
+        .classic-warning {
+            background: rgba(0, 0, 0, 0.85);
+            border-left: 4px solid #ef4444;
+            animation: slideInLeft 0.6s cubic-bezier(0.23, 1, 0.32, 1) forwards;
+        }
+
+        @keyframes slideInLeft {
+            from { transform: translateX(-100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        .loader {
+            border: 3px solid rgba(255, 255, 255, 0.1);
+            border-radius: 50%;
+            border-top: 3px solid var(--accent-blue);
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+    <!-- Navbar -->
+    <nav class="fixed top-0 w-full z-50 px-6 md:px-16 py-4 flex items-center justify-between glass-nav">
+        <h1 onclick="location.reload()" class="text-2xl font-black tracking-tighter cursor-pointer text-white uppercase">
+            KARAKAS<span class="text-blue-500">MEDYA</span>
+        </h1>
+        <div class="flex items-center space-x-6">
+            <label for="localVideoMap" class="text-[10px] font-bold uppercase tracking-widest bg-blue-600 text-white px-5 py-2.5 rounded-full cursor-pointer hover:bg-blue-700 transition flex items-center">
+                <i class="fas fa-plus-circle mr-2"></i> BÖLÜM EKLE
+            </label>
+            <input type="file" id="localVideoMap" multiple accept="video/*" class="hidden" onchange="handleFileSelect(event)">
+        </div>
+    </nav>
+
+    <main>
+        <header class="relative h-[70vh] w-full flex items-center px-6 md:px-16 overflow-hidden">
+            <div class="absolute inset-0 z-0">
+                <img src="https://resmim.net/cdn/2026/01/16/w5W9Px.png" class="w-full h-full object-cover" alt="Hero Background">
+                <div class="absolute inset-0 bg-black/60"></div>
+                <div class="absolute inset-0 hero-gradient"></div>
+            </div>
+            <div class="relative z-10 max-w-2xl">
+                <h2 class="text-7xl md:text-9xl font-black mb-6 tracking-tighter uppercase italic text-white leading-none">TETİKÇİ</h2>
+                <p class="text-gray-300 text-lg mb-8 opacity-90 leading-relaxed italic">"Gölgeyle dans edersen, ışığı unutursun."</p>
+                <button onclick="openPlayer(1)" class="bg-white text-black px-10 py-4 rounded-full font-black uppercase flex items-center hover:bg-blue-600 hover:text-white transition">
+                    <i class="fas fa-play mr-3 text-sm"></i> İlk Bölümü İzle
+                </button>
+            </div>
+        </header>
+
+        <section class="pb-24 -mt-20 relative z-20 px-6 md:px-16">
+            <h3 class="text-xl font-black mb-8 flex items-center text-white uppercase tracking-widest">
+                <span class="w-8 h-[2px] bg-blue-600 mr-3"></span> Bölümler
+            </h3>
+            <div id="episodes-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6"></div>
+        </section>
+    </main>
+
+    <!-- OYNATICI MODAL -->
+    <div id="playerModal" class="fixed inset-0 z-[100] hidden bg-black flex items-center justify-center">
+        
+        <div id="videoContainer" class="w-full h-full relative bg-black"></div>
+
+        <div class="absolute inset-0 player-ui-overlay z-10 pointer-events-none flex flex-col justify-between p-6 md:p-10">
+            
+            <div class="flex justify-between items-start pointer-events-auto">
+                <div class="bg-black/40 backdrop-blur-md px-6 py-3 rounded-lg border border-white/5">
+                    <h4 id="playingTitle" class="text-xl md:text-2xl font-black text-white italic uppercase tracking-tighter">BÖLÜM</h4>
+                    <p class="text-blue-500 text-[9px] font-bold tracking-[0.4em] uppercase mt-1">KarakasMedya Exclusive</p>
+                </div>
+                <div class="flex space-x-3">
+                    <button onclick="toggleFullScreen()" class="w-12 h-12 bg-white/5 hover:bg-white/10 text-white rounded-full flex items-center justify-center transition border border-white/5">
+                        <i class="fas fa-expand"></i>
+                    </button>
+                    <button onclick="closePlayer()" class="w-12 h-12 bg-red-600/20 hover:bg-red-600 text-white rounded-full flex items-center justify-center transition border border-red-600/20 shadow-lg">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div id="warningLayer" class="classic-warning hidden pointer-events-auto absolute bottom-12 left-0 p-6 pr-12">
+                <div class="flex items-center space-x-6">
+                    <div class="flex space-x-2">
+                        <div class="w-10 h-10 border-2 border-red-600 rounded-full flex items-center justify-center text-white font-black text-xs">18+</div>
+                        <div class="w-10 h-10 border-2 border-gray-400 rounded-full flex items-center justify-center text-white text-xs"><i class="fas fa-bolt"></i></div>
+                    </div>
+                    <div class="w-[1px] h-10 bg-white/20"></div>
+                    <div>
+                        <p class="text-white font-black uppercase text-sm tracking-tighter italic">DİKKAT: ŞİDDET VE OLUMSUZ ÖRNEK</p>
+                        <p class="text-gray-400 text-[10px] font-bold uppercase mt-1 tracking-widest">Bu içerik yetişkin izleyiciler içindir.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="loadingOverlay" class="absolute inset-0 flex flex-col items-center justify-center bg-[#050b18] z-[60] pointer-events-none transition-opacity duration-700">
+            <div class="loader mb-4"></div>
+            <p class="text-blue-500 font-black uppercase tracking-[0.3em] text-[10px]">YÜKLENİYOR</p>
+        </div>
+    </div>
+
+    <script>
+        const episodes = [
+            { id: 1, title: "1. Bölüm", ep: 1, img: "https://resmim.net/cdn/2026/01/16/w5WTc8.png", driveId: "19F1N1zqZC7ZlC7jxg0yyHIUWXo5GcBVK" },
+            { id: 2, title: "2. Bölüm", ep: 2, img: "https://resmim.net/cdn/2026/01/16/w5WYwo.png", driveId: "1GcWp8s8n-yjVl8fWPpEzmBxK-nMnuIQG" },
+            { id: 3, title: "3. Bölüm", ep: 3, img: "https://resmim.net/cdn/2026/01/16/w5W1v3.png", driveId: "1BMNiHunG6uHXbMKh5lrDPaCPwbHYxRDq" },
+            { id: 4, title: "4. Bölüm", ep: 4, img: "https://resmim.net/cdn/2026/01/16/w5Ws77.png", driveId: "1SYxjL4RBJ1WLuThI4oosYBN_hrqIz2XI" },
+            { id: 5, title: "5. Bölüm", ep: 5, img: "https://resmim.net/cdn/2026/01/16/w5W9Px.png", driveId: "1PimY2TK4GuBGlRp_Z6xI0UrPn3hPUqLV" }
+        ];
+
+        let localVideoMap = {};
+        const playerModal = document.getElementById('playerModal');
+        const videoContainer = document.getElementById('videoContainer');
+        const loadingOverlay = document.getElementById('loadingOverlay');
+        const warningLayer = document.getElementById('warningLayer');
+
+        function handleFileSelect(event) {
+            const files = event.target.files;
+            for (let file of files) {
+                const match = file.name.match(/\d+/);
+                if (match) {
+                    const epNum = parseInt(match[0]);
+                    localVideoMap[epNum] = URL.createObjectURL(file);
+                }
+            }
+            renderContent();
+        }
+
+        function renderContent() {
+            const container = document.getElementById('episodes-list');
+            if (!container) return;
+            container.innerHTML = '';
+            episodes.forEach(ep => {
+                const available = !!localVideoMap[ep.ep] || !!ep.driveId;
+                container.innerHTML += `
+                    <div class="episode-card bg-[#0a1628] rounded-xl overflow-hidden cursor-pointer group border border-white/5" onclick="openPlayer(${ep.id})">
+                        <div class="h-44 relative overflow-hidden">
+                            <img src="${ep.img}" class="w-full h-full object-cover transition duration-700 group-hover:scale-110 ${available ? 'opacity-50' : 'opacity-10'}" alt="${ep.title}">
+                            <div class="absolute inset-0 bg-gradient-to-t from-[#0a1628] to-transparent"></div>
+                            <div class="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition duration-300">
+                                ${available ? '<div class="w-12 h-12 bg-blue-600 rounded-full flex items-center justify-center shadow-xl"><i class="fas fa-play text-white ml-0.5"></i></div>' : ''}
+                            </div>
+                        </div>
+                        <div class="p-5">
+                            <h4 class="font-black text-white uppercase tracking-tighter">${ep.title}</h4>
+                            <p class="text-[9px] text-gray-500 font-bold tracking-widest uppercase mt-1">${localVideoMap[ep.ep] ? 'YEREL DOSYA' : (ep.driveId ? 'STREAM' : 'YAKINDA')}</p>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function openPlayer(id) {
+            const ep = episodes.find(e => e.id === id);
+            if (!ep) return;
+            const localUrl = localVideoMap[ep.ep];
+            
+            document.getElementById('playingTitle').innerText = ep.title;
+            playerModal.classList.remove('hidden');
+            loadingOverlay.style.opacity = '1';
+            loadingOverlay.classList.remove('hidden');
+            warningLayer.classList.add('hidden');
+
+            videoContainer.innerHTML = '';
+
+            if (localUrl) {
+                const video = document.createElement('video');
+                video.src = localUrl;
+                video.className = "w-full h-full object-contain";
+                video.controls = true;
+                video.autoplay = true;
+                videoContainer.appendChild(video);
+                
+                video.onloadeddata = () => {
+                    hideLoader();
+                    showWarning();
+                };
+            } else if (ep.driveId) {
+                const iframe = document.createElement('iframe');
+                iframe.src = `https://drive.google.com/file/d/${ep.driveId}/preview?autoplay=1`;
+                iframe.className = "w-full h-full border-0";
+                iframe.setAttribute('allow', 'autoplay; fullscreen');
+                iframe.setAttribute('allowfullscreen', 'true');
+                videoContainer.appendChild(iframe);
+
+                iframe.onload = () => {
+                    hideLoader();
+                    showWarning();
+                };
+            }
+        }
+
+        function hideLoader() {
+            if (loadingOverlay) {
+                loadingOverlay.style.opacity = '0';
+                setTimeout(() => loadingOverlay.classList.add('hidden'), 700);
+            }
+        }
+
+        function showWarning() {
+            if (warningLayer) {
+                setTimeout(() => {
+                    warningLayer.classList.remove('hidden');
+                    warningLayer.style.opacity = '1';
+                    warningLayer.style.transform = 'translateX(0)';
+                    setTimeout(() => {
+                        warningLayer.style.opacity = '0';
+                        warningLayer.style.transform = 'translateX(-100%)';
+                        warningLayer.style.transition = 'all 0.8s ease';
+                    }, 6000);
+                }, 800);
+            }
+        }
+
+        function closePlayer() {
+            videoContainer.innerHTML = '';
+            playerModal.classList.add('hidden');
+        }
+
+        function toggleFullScreen() {
+            if (!document.fullscreenElement) {
+                playerModal.requestFullscreen().catch(err => {
+                    console.error(`Tam ekran hatası: ${err.message}`);
+                });
+            } else {
+                document.exitFullscreen();
+            }
+        }
+
+        window.onload = renderContent;
+    </script>
+</body>
+</html>
